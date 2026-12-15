@@ -1,5 +1,7 @@
 # Troubleshooting: 인프라 문제 해결 가이드
 
+> **AWS 운영 중단 중** · [12월 인계서](../superpowers/HANDOFF_2026-12-16.md)와 [장기 중단 후 재구축](#10-장기-중단-후-재구축)을 먼저 확인한다. 아래 1~9절은 실행 환경이 갖춰진 경우의 절차다.
+
 > **목적**: terraform apply 후 인프라 기동 과정에서 발생하는 알려진 문제와 해결 방법
 > **대상**: 인프라 담당자, 세션 기동 시 참조
 > **관련 문서**: [w2-session-bootstrap-runbook.md](./w2-session-bootstrap-runbook.md)
@@ -17,8 +19,7 @@
 7. [SSM Bastion 관련](#7-ssm-bastion-관련)
 8. [staging 환경 관련](#8-staging-환경-관련)
 9. [MSK / Kafka 관련](#9-msk--kafka-관련)
-6. [서비스 Pod 관련](#6-서비스-pod-관련)
-7. [SSM Bastion 관련](#7-ssm-bastion-관련)
+10. [장기 중단 후 재구축](#10-장기-중단-후-재구축)
 
 ---
 
@@ -556,6 +557,19 @@ REPLICATION_FACTOR=2 KAFKA_BROKERS="$KAFKA_BROKERS" bash scripts/create-kafka-to
 ```
 
 ---
+
+## 10. 장기 중단 후 재구축
+
+2026-12-15 서울 리전에서 확인한 상태다. 운영을 재개할 때 지원 버전과 할당량을 다시 조회한다.
+
+| 증상 | 원인과 확인 방법 | 조치와 완료 기준 |
+|---|---|---|
+| Terraform 초기화 중 버킷 또는 잠금 테이블을 찾지 못함 | dev와 ECR이 공유하던 S3 백엔드와 잠금 테이블까지 삭제했다. 로컬 `.terraform`은 백업이 아니다. | 계정·리전과 남은 자원을 확인한다. 백엔드를 별도 구성하고 두 스택의 계획에서 의도하지 않은 교체·삭제가 없는지 확인한다. |
+| 클러스터 또는 DB 버전을 선택할 수 없음 | [EKS 1.30](../../infra/aws/dev/eks.tf)은 지원 종료, [MSK 3.6.0](../../infra/aws/dev/msk.tf)과 [PostgreSQL 16.9](../../infra/aws/dev/rds.tf)는 폐기 상태였다. | EKS 애드온 호환성, Kafka 구성과 클러스터 양쪽 버전, dev·staging DB 사양별 생성 옵션을 확인한다. 버전 변경 전후 계획을 비교한다. |
+| 배포 역할 수임 실패 또는 ImagePullBackOff | GitHub 배포 역할과 ECR 저장소가 없다. 로컬 렌더링은 원격 이미지 존재를 검사하지 않는다. | 전용 역할과 저장소를 복구하고 배포 커밋에서 빌드한다. dev Image Updater의 숫자형 버전 규칙과 실제 태그를 대조한다. 각 환경의 이미지가 내려받아져야 한다. |
+| Phase D 검사에서 dev 태그 4개 거부 | 12월 16일 확인한 `8694d71`에서 platform-svc, knowledge-svc, learning-card, learning-ai는 커밋 SHA를 가리킨다. Image Updater와 검사는 숫자형 버전을 요구한다. | [공유 배포 워크플로](https://github.com/team-project-final/synapse-shared/blob/main/.github/workflows/deploy-service.yml)의 태그 기록 방식과 오버레이·업데이터 규칙을 함께 맞춘다. 새 이미지가 있는지 확인하고 `./scripts/verify-phase-d-release-hardening.ps1 -RunKustomize`를 다시 실행한다. |
+| 시크릿 동기화 실패 또는 staging에 dev 설정이 나타남 | 삭제 전 staging의 중복 제외 참조 20개가 모두 dev 경로였다. 삭제 대기 중인 값은 읽을 수 없다. | 복구 기한을 확인하고 필요한 키를 복구 또는 재발급한다. 환경별 경로와 권한을 분리하고 ExternalSecret의 Ready 상태를 확인한다. |
+| 종료 후에도 청구 내역에 금액이 보임 | 누적 청구에는 중단 전 사용분과 다른 프로젝트가 포함될 수 있다. | 일별 사용 시점과 자원 소유권을 비교한다. [청구 데이터 갱신](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/differences-billing-data-cost-explorer-data.html) 이후 새 사용량을 확인한다. |
 
 ## 발견 사항 이력 (Discovery Log)
 
