@@ -1,8 +1,10 @@
 # synapse-gitops
 
-ArgoCD ApplicationSet + Kustomize 기반 GitOps 매니페스트 레포.
-Synapse 백엔드 5개 앱(platform/engagement/knowledge/learning-card/learning-ai)을
-EKS dev/staging/prod 환경에 자동 배포한다.
+> **AWS 운영 중단 중** · 2026-12-15에 Synapse 전용 배포 자원을 정리했다.
+> [운영 인계서](docs/superpowers/HANDOFF_2026-12-16.md)에서 복구 가능 범위와 재개 순서를 먼저 확인한다.
+> 중단 기간에는 [로컬 Kubernetes](local-k8s/README.md)를 사용한다.
+
+Argo CD ApplicationSet과 Kustomize로 백엔드 5개, 프론트엔드, Gateway의 배포 구성을 관리한다.
 
 ## 디렉토리
 
@@ -21,17 +23,19 @@ synapse-gitops/
 └── docs/                          # 가이드 + project-management
 ```
 
-## 환경
+## 재구축 시 적용할 환경 구성
 
 | 환경 | 외부 노출 | TLS | 자동 sync |
 |---|---|---|---|
-| dev | NLB (AWS DNS) | self-signed | yes |
-| staging | (W3 추가) | (W3) | (W3) |
-| prod | (W4 추가) | (W4) | no — Manual |
+| dev | ALB → Gateway | ACM 인증서 필요 | 자동 |
+| staging | ALB → 서비스별 호스트 | ACM 인증서 필요 | 자동 |
+| prod | 진입 경로 미정 | 미정 | 수동 |
 
 도메인 + ACM 적용은 [docs/argocd-tls-migration.md](docs/argocd-tls-migration.md) 참조.
 
 ## 신규 환경 부트스트랩 (1회 실행)
+
+아래는 과거 실행 예시다. [재구축 전 점검](docs/runbooks/troubleshooting-infra.md#10-장기-중단-후-재구축)을 마치기 전에는 실행하지 않는다. 원격 상태 저장소도 삭제됐다.
 
 ```bash
 # 1) AWS 크레덴셜
