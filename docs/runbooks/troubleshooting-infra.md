@@ -20,6 +20,7 @@
 8. [staging 환경 관련](#8-staging-환경-관련)
 9. [MSK / Kafka 관련](#9-msk--kafka-관련)
 10. [장기 중단 후 재구축](#10-장기-중단-후-재구축)
+11. [운영 문서 게시 실패](#11-운영-문서-게시-실패)
 
 ---
 
@@ -570,6 +571,23 @@ REPLICATION_FACTOR=2 KAFKA_BROKERS="$KAFKA_BROKERS" bash scripts/create-kafka-to
 | Phase D 검사에서 dev 태그 4개 거부 | 12월 16일 확인한 `8694d71`에서 platform-svc, knowledge-svc, learning-card, learning-ai는 커밋 SHA를 가리킨다. Image Updater와 검사는 숫자형 버전을 요구한다. | [공유 배포 워크플로](https://github.com/team-project-final/synapse-shared/blob/main/.github/workflows/deploy-service.yml)의 태그 기록 방식과 오버레이·업데이터 규칙을 함께 맞춘다. 새 이미지가 있는지 확인하고 `./scripts/verify-phase-d-release-hardening.ps1 -RunKustomize`를 다시 실행한다. |
 | 시크릿 동기화 실패 또는 staging에 dev 설정이 나타남 | 삭제 전 staging의 중복 제외 참조 20개가 모두 dev 경로였다. 삭제 대기 중인 값은 읽을 수 없다. | 복구 기한을 확인하고 필요한 키를 복구 또는 재발급한다. 환경별 경로와 권한을 분리하고 ExternalSecret의 Ready 상태를 확인한다. |
 | 종료 후에도 청구 내역에 금액이 보임 | 누적 청구에는 중단 전 사용분과 다른 프로젝트가 포함될 수 있다. | 일별 사용 시점과 자원 소유권을 비교한다. [청구 데이터 갱신](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/differences-billing-data-cost-explorer-data.html) 이후 새 사용량을 확인한다. |
+
+## 11. 운영 문서 게시 실패
+
+### 빌드 성공 후 GitHub Pages에서 게시 파일을 찾지 못하거나 중복으로 보고하는 경우
+
+[2026-12-16 게시 기록](https://github.com/team-project-final/synapse-gitops/actions/runs/49639172071)에서는 Flutter 빌드와 업로드가 성공했지만 첫 게시 단계에서 `github-pages` 파일을 0개로 보고했다. 이후 API 조회에서는 1개가 확인됐다. 같은 실행을 재시도하자 업로드 단계도 다시 실행되어 게시 단계에서 같은 이름 2개가 발견됐다.
+
+1. [문서 워크플로](../../.github/workflows/deploy-pages.yml)의 빌드, 업로드, 게시 결과를 나누어 확인한다. 문서 사이트는 GitHub Pages에 있으므로 이 오류로 AWS 환경을 기동할 필요가 없다.
+2. 아래 명령으로 해당 실행에서 만료되지 않은 게시 파일의 개수와 ID를 확인한다. 다른 실행을 조사할 때는 실행 번호를 바꾼다.
+
+```sh
+gh api repos/team-project-final/synapse-gitops/actions/runs/49639172071/artifacts \
+  --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false) | .id]'
+```
+
+3. 결과가 여러 개라면 같은 실행의 재시도를 반복하지 않는다. 다음 운영 문서 변경이 main에 병합되어 새 실행 번호가 생성되면 업로드가 한 번만 수행됐는지 확인한다.
+4. 게시 단계가 성공한 뒤 사이트에 변경 내용이 반영됐는지 확인한다. 게시 전에는 GitHub main의 Markdown 원문을 인계 기준으로 사용한다.
 
 ## 발견 사항 이력 (Discovery Log)
 

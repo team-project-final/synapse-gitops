@@ -33,31 +33,11 @@ synapse-gitops/
 
 도메인 + ACM 적용은 [docs/argocd-tls-migration.md](docs/argocd-tls-migration.md) 참조.
 
-## 신규 환경 부트스트랩 (1회 실행)
+## AWS 운영 재개 전 확인
 
-아래는 과거 실행 예시다. [재구축 전 점검](docs/runbooks/troubleshooting-infra.md#10-장기-중단-후-재구축)을 마치기 전에는 실행하지 않는다. 원격 상태 저장소도 삭제됐다.
-
-```bash
-# 1) AWS 크레덴셜
-aws configure  # region: ap-northeast-2
-
-# 2) 인프라 생성
-cd infra/aws/dev
-cp terraform.tfvars.example terraform.tfvars  # 변수 채우기
-terraform init && terraform apply
-cd ../../..
-
-# 3) kubeconfig
-aws eks update-kubeconfig --name synapse-dev --region ap-northeast-2
-
-# 4) ArgoCD 부트스트랩
-bash scripts/bootstrap-argocd.sh
-
-# 5) 브랜치 보호
-REVIEWS=0 bash scripts/setup-branch-protection.sh
-```
-
-자세한 절차/검증은 [scripts/bootstrap-argocd.sh](scripts/bootstrap-argocd.sh)의 8단계 로그 참조.
+1. [재구축 점검표](docs/runbooks/troubleshooting-infra.md#10-장기-중단-후-재구축)에서 원격 상태 저장소, DB 데이터와 버전 호환성을 확인한다.
+2. [ECR 스택](infra/aws/ecr/README.md)과 [dev 스택](infra/aws/dev/)을 구분한다. 기존 이미지와 백엔드가 모두 삭제돼 과거 재기동 절차만으로 복구할 수 없다.
+3. 신규 자원과 예상 비용을 검토한 뒤 운영 재개 시점에 배포한다. 문서 사이트 오류는 [GitHub Pages 게시 점검](docs/runbooks/troubleshooting-infra.md#11-운영-문서-게시-실패)으로 진단한다.
 
 ## CI 검증
 
@@ -79,21 +59,9 @@ main은 보호되어 있어 CI 통과 + 리뷰 후에만 머지된다. (`scripts
 
 [argocd/README.md](argocd/README.md#새-앱-추가-절차) 참조.
 
-## ArgoCD 접속
+## Argo CD 접속
 
-```powershell
-# SSM 포트 포워딩으로 ArgoCD UI 접근 (EKS private endpoint)
-$env:PATH += ";C:\Program Files\Amazon\SessionManagerPlugin\bin"
-aws ssm start-session --target i-08399527c6f112cee --region ap-northeast-2 `
-  --document-name AWS-StartPortForwardingSessionToRemoteHost `
-  --parameters '{"host":["localhost"],"portNumber":["8080"],"localPortNumber":["9090"]}'
-# → http://localhost:9090 (admin / kubectl get secret 으로 확인)
-```
-
-```bash
-# admin 비번 조회 (bastion 내에서)
-kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath='{.data.password}' | base64 -d
-```
+운영 중단 중에는 기존 EKS와 Bastion을 사용할 수 없다. 재구축 후에는 [SSM 접속 절차](docs/runbooks/bastion-ssm-access.md)에서 새 인스턴스 ID를 확인하고 [Argo CD UI 접속 가이드](docs/runbooks/argocd-ui-access.md)에 따라 대상 클러스터를 확인한다.
 
 ## 문서
 
